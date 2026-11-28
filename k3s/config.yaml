@@ -1,0 +1,5 @@
+kube-apiserver-arg:
+  - "audit-policy-file=/etc/kubernetes/audit/audit-policy.yaml"
+  - "audit-webhook-config-file=/etc/kubernetes/audit/audit-webhook-config.yaml"
+  - "audit-webhook-batch-max-size=1"
+node-ip: 10.0.0.22
