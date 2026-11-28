@@ -1,0 +1,24 @@
+# Falco do eksperymentu z liczbą reguł (chart 9.2.0)
+driver:
+  kind: modern_ebpf
+
+tty: true
+
+resources:
+  limits: null
+
+falcoctl:
+  artifact:
+    follow:
+      enabled: false
+
+falco:
+  rules_files:
+    - /etc/falco/rules.d
+  json_output: true
+  metrics:
+    enabled: true
+    interval: 10s
+    output_rule: true
+    kernel_event_counters_enabled: true
+

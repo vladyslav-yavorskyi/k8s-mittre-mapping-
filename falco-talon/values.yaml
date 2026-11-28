@@ -1,0 +1,46 @@
+image:
+  registry: docker.io
+  repository: library/falco-talon
+  tag: custom-dr2
+  pullPolicy: Never
+replicaCount: 1
+nodeSelector:
+  kubernetes.io/hostname: master
+config:
+  rulesOverride: |
+    - action: Terminate privileged pod
+      actionner: kubernetes:terminate
+      parameters:
+        grace_period_seconds: 0
+        ignore_daemonsets: true
+    - rule: React to privileged pod
+      match:
+        rules:
+          - Create Privileged Pod
+      actions:
+        - action: Terminate privileged pod
+
+    - action: Delete cluster-admin binding
+      actionner: kubernetes:deleteresource
+      parameters:
+        allowed_resources:
+          - clusterrolebindings
+        required_role_ref: cluster-admin
+    - rule: React to cluster-admin escalation
+      match:
+        rules:
+          - Cluster Admin Binding Created
+      actions:
+        - action: Delete cluster-admin binding
+
+    - action: Delete malicious CronJob
+      actionner: kubernetes:deleteresource
+      parameters:
+        allowed_resources:
+          - cronjobs
+    - rule: React to CronJob creation
+      match:
+        rules:
+          - K8s Cronjob Created
+      actions:
+        - action: Delete malicious CronJob

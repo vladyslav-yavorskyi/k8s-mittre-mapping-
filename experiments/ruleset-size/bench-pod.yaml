@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: bench
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: bench
+  namespace: bench
+spec:
+  nodeName: master   # węzeł, na którym uruchamiasz run.sh
+  automountServiceAccountToken: false
+  containers:
+    - name: bench
+      image: ubuntu:24.04
+      command: ["sleep", "infinity"]

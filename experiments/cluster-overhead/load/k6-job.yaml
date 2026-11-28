@@ -1,0 +1,62 @@
+# k6: jeden pod na worker, ruch do lokalnego nginx (hostIP:8080).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: ${K6_JOB_NAME}
+  namespace: ${NS_BENCH}
+  labels: { bench.local/component: k6 }
+spec:
+  completions: 2
+  parallelism: 2
+  completionMode: Indexed
+  backoffLimit: 0
+  activeDeadlineSeconds: ${K6_DEADLINE}
+  template:
+    metadata:
+      labels: { bench.local/component: k6 }
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: ${WORKER_LABEL_KEY}
+                    operator: Exists
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector:
+                matchLabels: { bench.local/component: k6 }
+              topologyKey: kubernetes.io/hostname
+      containers:
+        - name: k6
+          image: grafana/k6:0.52.0
+          imagePullPolicy: IfNotPresent
+          env:
+            - { name: HTTP_ARRIVAL_RATE, value: "${HTTP_ARRIVAL_RATE}" }
+            - { name: WINDOW_SEC,        value: "${K6_DURATION}" }
+            - { name: HTTP_PREALLOC_VUS, value: "${HTTP_PREALLOC_VUS}" }
+            - { name: HTTP_MAX_VUS,      value: "${HTTP_MAX_VUS}" }
+            - name: NODE_NAME
+              valueFrom: { fieldRef: { fieldPath: spec.nodeName } }
+            - name: HOST_IP
+              valueFrom: { fieldRef: { fieldPath: status.hostIP } }
+            - name: TARGET_URL
+              value: "http://$(HOST_IP):8080/"
+          command: ["k6", "run", "--quiet", "/scripts/k6-script.js"]
+          volumeMounts:
+            - { name: script, mountPath: /scripts, readOnly: true }
+          resources:
+            requests: { cpu: "200m", memory: "128Mi" }
+            limits:   { cpu: "2000m", memory: "512Mi" }
+          securityContext:
+            allowPrivilegeEscalation: false
+            runAsNonRoot: true
+            runAsUser: 12345
+            capabilities: { drop: ["ALL"] }
+            seccompProfile: { type: RuntimeDefault }
+      volumes:
+        - name: script
+          configMap: { name: bench-k6-script }
+

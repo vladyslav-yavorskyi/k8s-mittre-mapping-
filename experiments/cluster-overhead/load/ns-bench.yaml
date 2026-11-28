@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: bench
+  labels:
+    bench.local/purpose: resource-load
+

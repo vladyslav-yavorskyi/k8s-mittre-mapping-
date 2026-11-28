@@ -1,0 +1,50 @@
+terraform {
+  required_providers {
+    kubernetes = {
+      source  = "hashicorp/kubernetes"
+      version = "2.7.1"
+    }
+  }
+}
+
+locals {
+  kubeconfig_path   = pathexpand("~/.kube/config")
+  create_namespace  = var.config.kubernetes.namespace == ""
+  generated_ns_name = format("stratus-red-team-brt-%s", random_string.suffix.result)
+  namespace         = local.create_namespace ? local.generated_ns_name : var.config.kubernetes.namespace
+}
+
+provider "kubernetes" {
+  config_path = fileexists(local.kubeconfig_path) ? local.kubeconfig_path : null
+}
+
+resource "random_string" "suffix" {
+  length    = 4
+  min_lower = 4
+}
+
+# PSS=privileged, inaczej create privileged poda kończy się 403 zamiast 201.
+resource "kubernetes_namespace" "namespace" {
+  count = local.create_namespace ? 1 : 0
+  metadata {
+    name = local.generated_ns_name
+    labels = {
+      "datadoghq.com/stratus-red-team"                = true
+      "datadoghq.com/stratus-red-team-correlation-id" = var.correlation.id
+      "datadoghq.com/stratus-red-team-stage"          = "warmup"
+      "pod-security.kubernetes.io/enforce" = "privileged"
+    }
+  }
+}
+
+output "namespace" {
+  value = local.namespace
+}
+
+output "display" {
+  value = format(
+    "Namespace %s ready: PSS=privileged set; deploy/escape/bind steps available",
+    local.namespace
+  )
+}
+

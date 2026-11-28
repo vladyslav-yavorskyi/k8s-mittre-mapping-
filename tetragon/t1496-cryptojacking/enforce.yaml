@@ -1,0 +1,47 @@
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: t1496-cryptojacking-chain
+spec:
+  options:
+  - name: "policy-mode"
+    value: "enforce"
+  podSelector:
+    matchLabels:
+      datadoghq.com/stratus-red-team: "true"
+  state:
+  - name: "armed"
+  kprobes:
+  # connect z binarki w /tmp uzbraja łańcuch
+  - call: "sys_connect"
+    syscall: true
+    selectors:
+    - matchBinaries:
+      - operator: "Prefix"
+        values: ["/tmp/", "/var/tmp/", "/dev/shm/"]
+      matchActions:
+      - action: UpdateState
+        state: { name: "armed", operator: Set, value: "1" }
+  # próba otwarcia MSR po connect -> Sigkill
+  - call: "sys_openat"
+    syscall: true
+    args:
+    - index: 1
+      type: "string"
+    selectors:
+    - matchBinaries:
+      - operator: "Prefix"
+        values: ["/tmp/", "/var/tmp/", "/dev/shm/"]
+      matchArgs:
+      - index: 1
+        operator: "Prefix"
+        values: ["/dev/cpu/"]
+      matchStates:
+      - name: "armed"
+        operator: Equal
+        value: "1"
+      matchActions:
+      - action: UpdateState
+        state: { name: "armed", operator: Delete }
+      - action: Sigkill
+

@@ -1,0 +1,49 @@
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: t1496-cryptojacking-chain
+spec:
+  podSelector:
+    matchLabels:
+      datadoghq.com/stratus-red-team: "true"
+  state:
+  - name: "armed"
+  kprobes:
+  # connect z binarki w /tmp uzbraja łańcuch
+  - call: "sys_connect"
+    syscall: true
+    message: "T1496: outbound connect from temp-dir binary (chain armed)"
+    tags: ["T1496.001", "network"]
+    selectors:
+    - matchBinaries:
+      - operator: "Prefix"
+        values: ["/tmp/", "/var/tmp/", "/dev/shm/"]
+      matchActions:
+      - action: UpdateState
+        state: { name: "armed", operator: Set, value: "1" }
+      - action: Post
+  # próba otwarcia MSR po connect = wykrycie
+  - call: "sys_openat"
+    syscall: true
+    message: "T1496: MSR access after outbound connect (miner chain detected)"
+    tags: ["T1496.001", "process"]
+    args:
+    - index: 1
+      type: "string"
+    selectors:
+    - matchBinaries:
+      - operator: "Prefix"
+        values: ["/tmp/", "/var/tmp/", "/dev/shm/"]
+      matchArgs:
+      - index: 1
+        operator: "Prefix"
+        values: ["/dev/cpu/"]
+      matchStates:
+      - name: "armed"
+        operator: Equal
+        value: "1"
+      matchActions:
+      - action: UpdateState
+        state: { name: "armed", operator: Delete }
+      - action: Post
+

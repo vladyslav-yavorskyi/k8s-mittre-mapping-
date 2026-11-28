@@ -1,0 +1,74 @@
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: t1552-token-sa
+spec:
+  podSelector:
+    matchLabels:
+      datadoghq.com/stratus-red-team: "true"
+  kprobes:
+    - call: "sys_open"
+      syscall: true
+      args:
+        - index: 0
+          type: "string"
+        - index: 1
+          type: "int"
+      selectors:
+        - matchArgs:
+            - index: 0
+              operator: "Prefix"
+              values:
+                - "/run/secrets/kubernetes.io/serviceaccount"
+                - "/var/run/secrets/kubernetes.io/serviceaccount"
+          matchBinaries:
+            - operator: "NotIn"
+              values: ["/app/server"]
+          matchActions:
+            - action: Override
+              argError: -13
+    - call: "sys_openat"
+      syscall: true
+      args:
+        - index: 0
+          type: "int"
+        - index: 1
+          type: "string"
+        - index: 2
+          type: "int"
+      selectors:
+        - matchArgs:
+            - index: 1
+              operator: "Prefix"
+              values:
+                - "/run/secrets/kubernetes.io/serviceaccount"
+                - "/var/run/secrets/kubernetes.io/serviceaccount"
+          matchBinaries:
+            - operator: "NotIn"
+              values:
+                - "/app/server"
+          matchActions:
+            - action: Override
+              argError: -13
+    - call: "sys_openat2"
+      syscall: true
+      args:
+        - index: 0
+          type: "int"
+        - index: 1
+          type: "string"
+      selectors:
+        - matchArgs:
+            - index: 1
+              operator: "Prefix"
+              values:
+                - "/run/secrets/kubernetes.io/serviceaccount"
+                - "/var/run/secrets/kubernetes.io/serviceaccount"
+          matchBinaries:
+            - operator: "NotIn"
+              values:
+                - "/app/server"
+          matchActions:
+            - action: Override
+              argError: -13
+

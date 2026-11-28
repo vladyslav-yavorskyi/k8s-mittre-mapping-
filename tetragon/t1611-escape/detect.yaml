@@ -1,0 +1,29 @@
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: t1611-escape-to-host
+spec:
+  podSelector:
+    matchLabels:
+      datadoghq.com/stratus-red-team: "true"
+  kprobes:
+    - call: "sys_setns"
+      syscall: true
+      args:
+        - index: 0
+          type: "int"
+        - index: 1
+          type: "int"
+      selectors:
+        - matchActions:
+            - action: Post
+    - call: "sys_mount"
+      syscall: true
+      args:
+        - index: 0
+          type: "string"
+        - index: 1
+          type: "string"
+      selectors:
+        - matchActions:
+            - action: Post

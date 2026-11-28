@@ -1,0 +1,43 @@
+# nginx na workerach, cel ruchu k6 (hostPort 8080 musi być wolny).
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: bench-nginx
+  namespace: ${NS_BENCH}
+  labels: { bench.local/component: nginx }
+spec:
+  selector:
+    matchLabels: { bench.local/component: nginx }
+  template:
+    metadata:
+      labels: { bench.local/component: nginx }
+    spec:
+      automountServiceAccountToken: false
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: ${WORKER_LABEL_KEY}
+                    operator: Exists
+      containers:
+        - name: nginx
+          image: nginxinc/nginx-unprivileged:1.27-alpine
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+              hostPort: 8080
+          readinessProbe:
+            httpGet: { path: /, port: 8080 }
+            initialDelaySeconds: 2
+            periodSeconds: 3
+          resources:
+            requests: { cpu: "100m", memory: "64Mi" }
+            limits:   { cpu: "2000m", memory: "256Mi" }
+          securityContext:
+            allowPrivilegeEscalation: false
+            runAsNonRoot: true
+            capabilities: { drop: ["ALL"] }
+            seccompProfile: { type: RuntimeDefault }
+      terminationGracePeriodSeconds: 2
+

@@ -1,0 +1,64 @@
+- rule: Create Privileged Pod
+  desc: Utworzenie uprzywilejowanego poda poza chronionymi ns - T1610
+  condition: >
+    ka.target.resource = "pods" and
+    ka.verb = "create" and
+    ka.response.code = "201" and
+    (ka.req.pod.containers.privileged intersects (true) or
+     ka.req.pod.volumes.hostpath intersects (true)) and
+    not ka.target.namespace in (kube-system, kube-public, kube-node-lease, falco)
+  output: >
+    Privileged pod created (k8s.ns.name=%ka.target.namespace k8s.pod.name=%ka.target.name resource=%ka.target.resource user=%ka.user.name privileged=%ka.req.pod.containers.privileged)
+  priority: CRITICAL
+  source: k8s_audit
+  tags: [T1610]
+
+- rule: Pod Created Without Resource Limits
+  desc: Wykrywa utworzenie poda, gdzie pierwszy kontener nie ma ustawionych resources.limits (sygnal admission-time dla T1496)
+  condition: >
+    ka.target.resource = "pods" and
+    ka.verb = "create" and
+    ka.response.code = "201" and
+    not jevt.value[/requestObject/spec/containers/0/resources] icontains "limits"
+  output: >
+    Pod utworzony bez limitow zasobow (k8s_pod_name=%ka.target.name k8s_ns_name=%ka.target.namespace user=%ka.user.name resources=%jevt.value[/requestObject/spec/containers/0/resources])
+  priority: WARNING
+  source: k8s_audit
+  tags: [T1496]
+
+- rule: Cluster Admin Binding Created
+  desc: Utworzenie ClusterRoleBinding (T1098); roleRef sprawdza Talon
+  condition: >
+    ka.target.resource = "clusterrolebindings" and
+    ka.verb = "create" and
+    ka.response.code = "201"
+  output: >
+    CRB created (name=%ka.target.name roleRef_name=%jevt.value[/requestObject/roleRef/name] resource=%ka.target.resource roleRef_kind=%jevt.value[/requestObject/roleRef/kind])
+  priority: CRITICAL
+  source: k8s_audit
+  tags: [T1098]
+
+- rule: K8s Cronjob Created
+  desc: Utworzenie CronJoba przez API (persistencja T1053.007)
+  condition: >
+    ka.target.resource = "cronjobs" and
+    ka.verb = "create" and
+    ka.response.code = "201"
+  output: >
+    CronJob created (name=%ka.target.name ns=%ka.target.namespace  resource=%ka.target.resource verb=%ka.verb user=%ka.user.name)
+  priority: WARNING
+  source: k8s_audit
+  tags: [T1053.007]
+
+- rule: Mitigation Resource Deleted by Talon
+  desc: Talon usunął śledzony obiekt - znacznik reakcji mitygacji
+  condition: >
+    ka.verb = delete and
+    ka.target.resource in (cronjobs, pods, clusterrolebindings) and
+    ka.user.name = "system:serviceaccount:falco:falco-talon"
+  output: >
+    Mitigation delete by Talon (resource=%ka.target.resource name=%ka.target.name ns=%ka.target.namespace user=%ka.user.name verb=%ka.verb)
+  priority: Informational
+  source: k8s_audit
+  tags: [mitigation, talon]
+

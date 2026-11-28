@@ -1,0 +1,54 @@
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: t1611-escape-to-host
+spec:
+  podSelector:
+    matchExpressions:
+      - key: "k8s:io.kubernetes.pod.namespace"
+        operator: NotIn
+        values:
+          - kube-system
+          - tetragon
+          - falco
+  kprobes:
+    - call: "sys_execve"
+      syscall: true
+      args:
+        - index: 0
+          type: "string"
+      selectors:
+        - matchNamespaces:
+            - namespace: Mnt
+              operator: In
+              values: ["host_ns"]
+          matchBinaries:
+            - operator: NotPrefix
+              values:
+                - "/var/lib/rancher/k3s/data/"
+          matchActions:
+            - action: Override
+              argError: -1
+            - action: Sigkill
+
+    - call: "sys_openat"
+      syscall: true
+      args:
+        - index: 0
+          type: "int"
+        - index: 1
+          type: "string"
+      selectors:
+        - matchNamespaces:
+            - namespace: Mnt
+              operator: In
+              values: ["host_ns"]
+          matchBinaries:
+            - operator: NotPrefix
+              values:
+                - "/var/lib/rancher/k3s/data/"
+          matchActions:
+            - action: Override
+              argError: -1
+            - action: Sigkill
+
